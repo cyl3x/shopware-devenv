@@ -90,7 +90,17 @@ in {
 - `update-modules` can be used to update all `devenv.local.nix` to the newest SHA. (Proxy config only) (searches with max-depth = 1)
 
 - Env `APP_URL_HTTP` references the http url, if `APP_URL` is https
+- Env `APP_URL_PUBLIC` references to a entrypoint stripped to be publicly exposed. Set `shopware.extras.public.enable = true;`.
 - Env `DATABASE_URL_TEST` references the test database, useful for executing console commands on it
+
+## Publicly exposing the dev instance
+
+Sometimes it's necessary to expose a instance publicly through ngrok or cloudflared.
+To do this safely, `shopware.extras.public.enable = true;` can be set, exposing a caddy entrypoint which is stripped:
+1. Admin isn't reachable as default credentials are known
+2. Profiler is disabled to avoid exposing system information
+
+The env `APP_URL_PUBLIC` is set to easily refer to the limited entrypoint.
 
 # Options
 

@@ -13,7 +13,7 @@ in with lib; {
     enable = mkOption {
       description = ''
         Enable a second http entry on `127.0.0.1`, meant to be exposed to the public, e.g. `cloudflared tunnel --url http://127.0.0.1:<port>`.
-        Symfony dev tooling, fragments, the installer, the administration and the Admin API are blocked.
+        Symfony dev tooling, fragments, the installer, the administration and the Admin API are blocked, the Symfony profiler does not collect.
 
         Requires a non-default `APP_SECRET`, the public hostname has to be added as a sales channel domain (`https://`).
         The endpoint is exported as `APP_HTTP_PUBLIC`.
@@ -109,13 +109,24 @@ in with lib; {
         }
 
         # tunnels terminate tls, symfony only trusts forwarded headers with `ssl.proxy`
-        ${content ''env HTTPS "on"''}
+        ${content ''
+          env HTTPS "on"
+          env PROFILER_COLLECT "0"
+        ''}
       }
     '');
 
-    files."config/packages/_devenv.yaml".yaml = lib.optionalAttrs cfg.ssl.proxy.enable {
-      framework.trusted_proxies = mkDefault "127.0.0.1";
-    };
+    files."config/packages/_devenv.yaml".yaml = mkMerge [
+      (mkIf cfg.ssl.proxy.enable {
+        framework.trusted_proxies = mkDefault "127.0.0.1";
+      })
+      (mkIf cfg.extras.public.enable {
+        "when@dev" = {
+          parameters."env(PROFILER_COLLECT)" = "1";
+          framework.profiler.collect = "%env(bool:PROFILER_COLLECT)%";
+        };
+      })
+    ];
 
     scripts."caddy-setcap".exec = ''sudo setcap CAP_NET_BIND_SERVICE=+eip "${config.services.caddy.package}/bin/caddy"'';
   };
