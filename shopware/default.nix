@@ -95,7 +95,7 @@ in with lib; {
       port = if cfg.ssl.standalone.enable then cfg.ssl.standalone.fallbackPort else cfg.port;
     in optionalEnv enable "http://${cfg.domain}:${toString port}";
 
-    env.APP_SECRET = lib.mkDefault "def00000bb5acb32b54ff8ee130270586eec0e878f7337dc7a837acc31d3ff00f93a56b595448b4b29664847dd51991b3314ff65aeeeb761a133b0ec0e070433bff08e48";
+    env.APP_SECRET = lib.mkDefault defaultAppSecret;
     
     env.STOREFRONT_PATH = mkDefault "${config.env.DEVENV_ROOT}/src/Storefront/Resources/app/storefront";
     env.ADMIN_PATH = mkDefault "${config.env.DEVENV_ROOT}/src/Administration/Resources/app/administration";

@@ -1,4 +1,5 @@
-{ config, lib, pkgs, ... }: let
+{ config, lib, pkgs, ... }@args: let
+  inherit (import ./lib.nix args) defaultAppSecret optionalEnv;
   cfg = config.shopware;
 in with lib; {
   options.shopware.extras.frankenphp = {
@@ -8,14 +9,53 @@ in with lib; {
     };
   };
 
+  options.shopware.extras.public = {
+    enable = mkOption {
+      description = ''
+        Enable a second http entry on `127.0.0.1`, meant to be exposed to the public, e.g. `cloudflared tunnel --url http://127.0.0.1:<port>`.
+        Symfony dev tooling, fragments, the installer, the administration and the Admin API are blocked.
+
+        Requires a non-default `APP_SECRET`, the public hostname has to be added as a sales channel domain (`https://`).
+        The endpoint is exported as `APP_HTTP_PUBLIC`.
+      '';
+      type = types.bool;
+      default = false;
+    };
+    port = mkOption {
+      description = "Port of the public entry, only bound to `127.0.0.1`.";
+      type = types.port;
+      default = cfg.port + 14;
+    };
+    blockedPaths = mkOption {
+      description = ''
+        Caddy path matchers answered with a 404 on the public entry.
+        Substring matchers also cover sales channel domain prefixes like `/en/_fragment`, `*.php/*` covers `/index.php/_profiler`.
+      '';
+      type = types.listOf types.str;
+      default = [ "*/_profiler*" "*/_wdt*" "*/_error*" "*/_fragment*" "*/installer*" "*.php/*" "*/admin" "*/admin/*" "*/api" "*/api/*" ];
+    };
+  };
+
   config = mkIf cfg.enable {
+    assertions = [
+      {
+        assertion = !cfg.extras.public.enable || config.env.APP_SECRET != defaultAppSecret;
+        message = ''
+          `shopware.extras.public.enable` requires a unique `APP_SECRET`, the default one is publicly known.
+          It signs fragment urls and Admin API tokens, set e.g. `env.APP_SECRET = "<openssl rand -hex 64>";` in `devenv.local.nix`.
+        '';
+      }
+    ];
+
+    env.APP_HTTP_PUBLIC = optionalEnv cfg.extras.public.enable "http://127.0.0.1:${toString cfg.extras.public.port}";
+
     services.caddy.enable = true;
     services.caddy.package = mkIf cfg.extras.frankenphp.enable (pkgs.frankenphp.override {
       php = config.languages.php.package;
     });
     services.caddy.virtualHosts = lib.mkOverride 60 {};
     services.caddy.config = let
-      content = ''
+      content = phpConfig: ''
         @default {
           not path /theme/* /media/* /thumbnail/* /bundles/* /css/* /fonts/* /js/* /sitemap/*
         }
@@ -26,10 +66,12 @@ in with lib; {
         php_server @default {
           trusted_proxies private_ranges
           file_server off
+          ${phpConfig}
         }
       '' else ''
         php_fastcgi @default unix/${config.languages.php.fpm.pools.web.socket} {
           trusted_proxies private_ranges
+          ${phpConfig}
         }
       '');
 
@@ -44,11 +86,30 @@ in with lib; {
       }
 
       :${toString port} {
-        ${content}
+        ${content ""}
       }
     '' + (lib.optionalString cfg.ssl.standalone.enable ''
       https://${cfg.domain}:${toString cfg.port} {
-        ${content}
+        ${content ""}
+      }
+    '') + (lib.optionalString cfg.extras.public.enable ''
+      :${toString cfg.extras.public.port} {
+        bind 127.0.0.1
+
+        ${lib.optionalString (cfg.extras.public.blockedPaths != []) ''
+          @blocked path ${concatStringsSep " " cfg.extras.public.blockedPaths}
+          respond @blocked 404
+        ''}
+
+        header {
+          X-Robots-Tag "noindex, nofollow"
+          -X-Debug-Token
+          -X-Debug-Token-Link
+          -X-Powered-By
+        }
+
+        # tunnels terminate tls, symfony only trusts forwarded headers with `ssl.proxy`
+        ${content ''env HTTPS "on"''}
       }
     '');
 

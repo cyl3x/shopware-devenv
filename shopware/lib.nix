@@ -6,6 +6,9 @@ rec {
 
   optionalEnv = condition: value: mkDefault (if condition then value else null);
 
+  # publicly known, must not be used for anything reachable from the outside
+  defaultAppSecret = "def00000bb5acb32b54ff8ee130270586eec0e878f7337dc7a837acc31d3ff00f93a56b595448b4b29664847dd51991b3314ff65aeeeb761a133b0ec0e070433bff08e48";
+
   mkCaddyProxy = {
     domain,
     port,

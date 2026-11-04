@@ -250,6 +250,94 @@ list of string
 
 
 
+## shopware\.extras\.public\.enable
+
+
+
+Enable a second http entry on ` 127.0.0.1 `, meant to be exposed to the public, e\.g\. ` cloudflared tunnel --url http://127.0.0.1:<port> `\.
+Symfony dev tooling, fragments, the installer, the administration and the Admin API are blocked\.
+
+Requires a non-default ` APP_SECRET `, the public hostname has to be added as a sales channel domain (` https:// `)\.
+The endpoint is exported as ` APP_HTTP_PUBLIC `\.
+
+
+
+*Type:*
+boolean
+
+
+
+*Default:*
+
+```nix
+false
+```
+
+*Declared by:*
+ - [\./shopware/caddy\.nix](./shopware/caddy.nix)
+
+
+
+## shopware\.extras\.public\.blockedPaths
+
+
+
+Caddy path matchers answered with a 404 on the public entry\.
+Substring matchers also cover sales channel domain prefixes like ` /en/_fragment `, ` *.php/* ` covers ` /index.php/_profiler `\.
+
+
+
+*Type:*
+list of string
+
+
+
+*Default:*
+
+```nix
+[
+  "*/_profiler*"
+  "*/_wdt*"
+  "*/_error*"
+  "*/_fragment*"
+  "*/installer*"
+  "*.php/*"
+  "*/admin"
+  "*/admin/*"
+  "*/api"
+  "*/api/*"
+]
+```
+
+*Declared by:*
+ - [\./shopware/caddy\.nix](./shopware/caddy.nix)
+
+
+
+## shopware\.extras\.public\.port
+
+
+
+Port of the public entry, only bound to ` 127.0.0.1 `\.
+
+
+
+*Type:*
+16 bit unsigned integer; between 0 and 65535 (both inclusive)
+
+
+
+*Default:*
+
+```nix
+3014
+```
+
+*Declared by:*
+ - [\./shopware/caddy\.nix](./shopware/caddy.nix)
+
+
+
 ## shopware\.extras\.start-proxy\.enable
 
 
