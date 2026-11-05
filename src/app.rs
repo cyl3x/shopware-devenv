@@ -231,3 +231,25 @@ pub fn macro_direnv_git(cmd: Vec<&str>) -> anyhow::Result<impl Command> {
 
     Ok(command)
 }
+
+/// Returns the names of all processes managed by the devenv process manager,
+/// or `None` if the process manager is not running.
+///
+/// # Errors
+/// Returns the context error if the context is invalid
+pub fn devenv_processes() -> anyhow::Result<Option<Vec<String>>> {
+    let output = devenv!["processes", "list"].await_output();
+
+    if !output.status.success() {
+        return Ok(None);
+    }
+
+    // Each line looks like `<name>    <phase> restarts: <n>`
+    let processes = String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .filter_map(|line| line.split_whitespace().next())
+        .map(str::to_owned)
+        .collect();
+
+    Ok(Some(processes))
+}

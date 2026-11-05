@@ -65,7 +65,7 @@ fn main() {
             OperationBuild::Demodata { arguments } => build::demodata(&arguments),
         },
         Operation::Console { arguments } => console::main(&arguments),
-        Operation::Log => operations::log::main(),
+        Operation::Log { process, lines } => operations::log::main(process.as_deref(), lines),
         Operation::Completions { mut shell } => {
             if shell.is_none() {
                 shell = env::var("SHELL")

@@ -1,7 +1,6 @@
 mod custom_context;
 mod platform_context;
 
-use std::fs;
 use std::path::PathBuf;
 
 pub use custom_context::*;
@@ -57,30 +56,5 @@ impl Context {
         } {}
 
         anyhow::bail!("No valid context found")
-    }
-
-    /// Returns the pid of the devenv process.
-    ///
-    /// # Errors
-    /// Fails if there is no pidfile
-    /// Fails if the pid inside file is malformed (not <usize>).
-    pub fn devenv_pid(&self) -> anyhow::Result<usize> {
-        let path = self.platform.path.join(".devenv/processes.pid");
-
-        let pid_string = fs::read_to_string(path).or_error("No pidfile found")?;
-
-        let pid = pid_string
-            .lines()
-            .next()
-            .and_then(|p| p.parse::<usize>().ok())
-            .or_error("Malformed pid in pidfile")?;
-
-        Ok(pid)
-    }
-
-    /// Returns the path to the logfile.
-    #[must_use]
-    pub fn log_file(&self) -> PathBuf {
-        self.platform.path.join(".devenv/processes.log")
     }
 }

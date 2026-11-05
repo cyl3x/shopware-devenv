@@ -43,7 +43,7 @@ Commands:
   config       Update to the included devenv.local.nix
   up           Start devenv in background
   down         Stop devenv in background
-  log          Show devenv logs
+  log          Show devenv process logs
   build        Build storefront/admin/platform
   watch        Watch storefront/admin/unit/jest
   console      bin/console from platform

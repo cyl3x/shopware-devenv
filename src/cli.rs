@@ -34,9 +34,17 @@ pub enum Operation {
     #[clap(name = "down", visible_alias = "d")]
     Down,
 
-    /// Show devenv logs
+    /// Show devenv process logs
     #[clap(name = "log", visible_alias = "l")]
-    Log,
+    Log {
+        /// Only show logs of this process. Shows all processes if omitted
+        #[clap(name = "process", value_hint = ValueHint::Other)]
+        process: Option<String>,
+
+        /// Number of lines to show per process
+        #[clap(long, short = 'n', default_value_t = 100)]
+        lines: usize,
+    },
 
     /// Build storefront/admin/platform
     #[clap(name = "build", visible_alias = "b")]
