@@ -6,7 +6,7 @@ pub fn main() -> anyhow::Result<String> {
         anyhow::bail!("Devenv service is already running")
     }
 
-    devenv!["processes", "up", "--detach"].await_success()?;
+    devenv!["processes", "up", "--detach", "--strict-ports"].await_success()?;
 
     Ok(String::new())
 }
