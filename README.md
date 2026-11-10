@@ -221,6 +221,7 @@ list of string
 [
   "paypal"
   "request"
+  "mcp"
 ]
 ```
 
@@ -252,6 +253,7 @@ list of string
   "paypal"
   "request"
   "lock"
+  "mcp"
 ]
 ```
 
@@ -442,6 +444,33 @@ true
 
 *Declared by:*
  - [\./shopware/extras/vscode-workspace\.nix](./shopware/extras/vscode-workspace.nix)
+
+
+
+## shopware\.git-exclude
+
+
+
+Paths relative to the devenv root, which are added to the local git exclude file (` .git/info/exclude `) on shell entry\.
+The entries are kept in a block between ` # BEGIN shopware-devenv ` and ` # END shopware-devenv `, which is rewritten on every shell entry\.
+Prevents committing files generated or modified for this setup by accident\.
+Only untracked files are affected, git still picks up changes to already tracked files\.
+
+
+
+*Type:*
+list of string
+
+
+
+*Default:*
+
+```nix
+[ "devenv.nix" "devenv.lock" ] ++ optional extras.vscode-workspace.enable "<dirname>.code-workspace"
+```
+
+*Declared by:*
+ - [\./shopware/default\.nix](./shopware/default.nix)
 
 
 

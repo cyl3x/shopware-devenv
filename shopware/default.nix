@@ -70,6 +70,19 @@ in with lib; {
       default = builtins.substring 0 3 (builtins.fromJSON (builtins.readFile "${config.env.DEVENV_ROOT}/composer.json")).extra.branch-alias.dev-trunk;
       defaultText = "<jq '.extra.branch-alias.dev-trunk' composer.json>";
     };
+
+    git-exclude = mkOption {
+      description = ''
+        Paths relative to the devenv root, which are added to the local git exclude file (`.git/info/exclude`) on shell entry.
+        The entries are kept in a block between `# BEGIN shopware-devenv` and `# END shopware-devenv`, which is rewritten on every shell entry.
+        Prevents committing files generated or modified for this setup by accident.
+        Only untracked files are affected, git still picks up changes to already tracked files.
+      '';
+      type = types.listOf types.str;
+      default = [ "devenv.nix" "devenv.lock" ]
+        ++ lists.optional cfg.extras.vscode-workspace.enable "${builtins.baseNameOf config.env.DEVENV_ROOT}.code-workspace";
+      defaultText = literalExpression ''[ "devenv.nix" "devenv.lock" ] ++ optional extras.vscode-workspace.enable "<dirname>.code-workspace"'';
+    };
   };
 
   config = mkIf cfg.enable {
@@ -105,6 +118,49 @@ in with lib; {
     scripts."update-module".exec = (builtins.readFile ../update_modules.bash) + ''
       [ -f '${config.env.DEVENV_ROOT}/devenv.local.nix' ] && update_module '${config.env.DEVENV_ROOT}/devenv.local.nix'
       [ -f '${config.env.DEVENV_ROOT}/devenv.nix' ] && update_module '${config.env.DEVENV_ROOT}/devenv.nix'
+    '';
+
+    # Maintains a marked block in the git exclude file, which is rewritten on every shell entry.
+    # Runs in a subshell, so variables do not leak into the users shell.
+    enterShell = let
+      git = "${pkgs.git}/bin/git";
+      awk = "${pkgs.gawk}/bin/awk";
+      # an unclosed block is not removed, the lines after the start marker are kept
+      removeBlock = ''
+        $0 == b { skip = 1; buf = ""; next }
+        skip && $0 == e { skip = 0; next }
+        skip { buf = buf $0 "\n"; next }
+        { print }
+        END { if (skip) printf "%s", buf }
+      '';
+    in ''
+      (
+        cd '${config.env.DEVENV_ROOT}' || exit 0
+        exclude=$(${git} rev-parse --path-format=absolute --git-path info/exclude 2>/dev/null) || exit 0
+        prefix=$(${git} rev-parse --show-prefix)
+        begin='# BEGIN shopware-devenv (managed via shopware.git-exclude, changes will be overwritten)'
+        end='# END shopware-devenv'
+
+        current=""
+        if [ -f "$exclude" ]; then
+          current=$(cat "$exclude")
+        fi
+        updated=$(printf '%s\n' "$current" | ${awk} -v b="$begin" -v e="$end" ${escapeShellArg removeBlock})
+
+        nl=$'\n'
+        block=""
+        for entry in ${escapeShellArgs cfg.git-exclude}; do
+          block="$block/$prefix$entry$nl"
+        done
+        if [ -n "$block" ]; then
+          updated="''${updated:+$updated$nl$nl}$begin$nl$block$end"
+        fi
+
+        if [ "$updated" != "$current" ]; then
+          mkdir -p "$(dirname "$exclude")"
+          printf '%s\n' "$updated" > "$exclude"
+          fi
+      )
     '';
   };
 }
