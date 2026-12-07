@@ -1,6 +1,6 @@
 { config, lib, ... }:
 rec {
-  inherit (lib) mkAfter mkBefore mkMerge mkOption types strings optionalString lists attrsets escapeShellArg escapeShellArgs literalExpression;
+  inherit (lib) mkAfter mkBefore mkMerge mkOption types strings optionalString lists attrsets escapeShellArg escapeShellArgs literalExpression getName;
 
   mkDefault = lib.mkOverride 900;
 

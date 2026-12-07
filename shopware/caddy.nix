@@ -36,6 +36,17 @@ in with lib; {
     };
   };
 
+  options.shopware.trusted-proxies = mkOption {
+    description = ''
+      Comma separated addresses of a reverse proxy in front, whose `X-Forwarded-*` headers Symfony trusts.
+      Without it, Symfony builds http urls behind a proxy terminating tls.
+      Sets `framework.trusted_proxies` and `TRUSTED_PROXIES`.
+    '';
+    type = types.nullOr types.str;
+    default = if cfg.ssl.proxy.enable then "127.0.0.1" else null;
+    defaultText = "<127.0.0.1 with ssl.proxy.enable, null otherwise>";
+  };
+
   config = mkIf cfg.enable {
     assertions = [
       {
@@ -48,6 +59,7 @@ in with lib; {
     ];
 
     env.APP_HTTP_PUBLIC = optionalEnv cfg.extras.public.enable "http://127.0.0.1:${toString cfg.extras.public.port}";
+    env.TRUSTED_PROXIES = optionalEnv (cfg.trusted-proxies != null) cfg.trusted-proxies;
 
     services.caddy.enable = true;
     services.caddy.package = mkIf cfg.extras.frankenphp.enable (pkgs.frankenphp.override {
@@ -117,8 +129,8 @@ in with lib; {
     '');
 
     files."config/packages/_devenv.yaml".yaml = mkMerge [
-      (mkIf cfg.ssl.proxy.enable {
-        framework.trusted_proxies = mkDefault "127.0.0.1";
+      (mkIf (cfg.trusted-proxies != null) {
+        framework.trusted_proxies = mkDefault cfg.trusted-proxies;
       })
       (mkIf cfg.extras.public.enable {
         "when@dev" = {

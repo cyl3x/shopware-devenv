@@ -24,6 +24,11 @@ in with lib; {
         else pkgs.mysql84;
       defaultText = "<mariadb_106 for 6.4, mariadb_1011 for 6.5, mysql84 otherwise>";
     };
+    lean = mkOption {
+      description = "Trade durability and diagnostics for memory and disk: no binary log, no `performance_schema`, an 8M redo log and a 64M buffer pool.";
+      type = types.bool;
+      default = false;
+    };
   };
 
   config = mkIf cfg.enable {
@@ -45,12 +50,22 @@ in with lib; {
         }
       ];
       settings = {
-        mysqld = {
-          port = mkDefault (config.shopware.port + 6);
-          group_concat_max_len = 320000;
-          log_bin_trust_function_creators = 1;
-          sql_mode = "STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION";
-        };
+        mysqld = mkMerge [
+          {
+            port = mkDefault (config.shopware.port + 6);
+            group_concat_max_len = 320000;
+            log_bin_trust_function_creators = 1;
+            sql_mode = "STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION";
+          }
+          (mkIf cfg.lean {
+            skip-log-bin = true;
+            performance_schema = false;
+            # MariaDB refuses to start on MySQL's `innodb_redo_log_capacity`
+            ${if getName config.services.mysql.package == getName pkgs.mariadb
+              then "innodb_log_file_size" else "innodb_redo_log_capacity"} = "8M";
+            innodb_buffer_pool_size = "64M";
+          })
+        ];
       };
     };
   };

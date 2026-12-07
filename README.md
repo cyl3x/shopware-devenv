@@ -708,9 +708,7 @@ list of string
 *Default:*
 
 ```nix
-[
-  "-vv --all"
-]
+"<-vv default for 6.4, -vv async low_priority for 6.5, -vv --all otherwise>"
 ```
 
 *Declared by:*
@@ -759,6 +757,30 @@ boolean
 
 ```nix
 true
+```
+
+*Declared by:*
+ - [\./shopware/modules/mysql\.nix](./shopware/modules/mysql.nix)
+
+
+
+## shopware\.modules\.mysql\.lean
+
+
+
+Trade durability and diagnostics for memory and disk: no binary log, no ` performance_schema `, an 8M redo log and a 64M buffer pool\.
+
+
+
+*Type:*
+boolean
+
+
+
+*Default:*
+
+```nix
+false
 ```
 
 *Declared by:*
@@ -1055,6 +1077,31 @@ false
 
 
 
+## shopware\.ssl\.caBundle
+
+
+
+Path to a CA bundle, system roots included, trusted by node\.js, php and curl, e\.g\. for a reverse proxy in front\.
+Replaces the bundle of ` enableCerts `\.
+
+
+
+*Type:*
+null or string
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [\./shopware/ssl\.nix](./shopware/ssl.nix)
+
+
+
 ## shopware\.ssl\.proxy\.enable
 
 
@@ -1086,7 +1133,6 @@ false
 
 
 Path to the devenv instance that serves as proxy\.
-` .devenv ` is appended if the path doesn’t already end with it\.
 
 
 
@@ -1098,7 +1144,7 @@ string
 *Default:*
 
 ```nix
-"<parent-of-DEVENV_ROOT>/.devenv"
+"<devenv-root>/.devenv"
 ```
 
 *Declared by:*
@@ -1176,6 +1222,32 @@ null or 16 bit unsigned integer; between 0 and 65535 (both inclusive)
 
 *Declared by:*
  - [\./shopware/ssl\.nix](./shopware/ssl.nix)
+
+
+
+## shopware\.trusted-proxies
+
+
+
+Comma separated addresses of a reverse proxy in front, whose ` X-Forwarded-* ` headers Symfony trusts\.
+Without it, Symfony builds http urls behind a proxy terminating tls\.
+Sets ` framework.trusted_proxies ` and ` TRUSTED_PROXIES `\.
+
+
+
+*Type:*
+null or string
+
+
+
+*Default:*
+
+```nix
+"<127.0.0.1 with ssl.proxy.enable, null otherwise>"
+```
+
+*Declared by:*
+ - [\./shopware/caddy\.nix](./shopware/caddy.nix)
 
 
 

@@ -16,7 +16,11 @@ in with lib; {
     args = mkOption {
       description = "Additional arguments to pass to the messenger consumer.";
       type = types.listOf types.str;
-      default = [ "-vv --all" ];
+      # `--all` needs symfony/messenger 7.1
+      default = if config.shopware.version == "6.4" then [ "-vv" "default" ]
+        else if config.shopware.version == "6.5" then [ "-vv" "async" "low_priority" ]
+        else [ "-vv --all" ];
+      defaultText = "<-vv default for 6.4, -vv async low_priority for 6.5, -vv --all otherwise>";
     };
   };
 

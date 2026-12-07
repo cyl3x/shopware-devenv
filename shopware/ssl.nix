@@ -56,33 +56,54 @@ in with lib; {
       type = types.bool;
       default = cfg.standalone.enable || cfg.proxy.enable;
     };
+
+    caBundle = mkOption {
+      description = ''
+        Path to a CA bundle, system roots included, trusted by node.js, php and curl, e.g. for a reverse proxy in front.
+        Replaces the bundle of `enableCerts`.
+      '';
+      type = types.nullOr types.str;
+      default = null;
+    };
   };
 
-  config = mkIf cfg.enableCerts (let
-    rootCA = if cfg.standalone.enable
-      then "${config.env.DEVENV_STATE}/caddy/data/caddy/pki/authorities/local/root.crt"
-      else if cfg.proxy.enable
-      then cfg.proxy.rootCA
-      else null;
-    system = if pkgs.stdenv.hostPlatform.isLinux then "/etc/ssl/certs/ca-certificates.crt" else "/etc/ssl/cert.pem";
-    combined = "${config.env.DEVENV_STATE}/ca-certificates.crt";
-  in mkMerge [
-    (mkBeforeProcesses {
-      name = "ca-certificates";
-      # the proxy's root certificate is created on its first start
-      after = optional config.shopware.extras.start-proxy.enable "start-proxy";
-      order = mkAfter;
-      exec = ''
-        cat ${escapeShellArg system} ${escapeShellArg rootCA} > ${escapeShellArg combined} || true
-      '';
-    })
+  config = mkMerge [
+    (mkIf (cfg.enableCerts && cfg.caBundle == null) (let
+      rootCA = if cfg.standalone.enable
+        then "${config.env.DEVENV_STATE}/caddy/data/caddy/pki/authorities/local/root.crt"
+        else if cfg.proxy.enable
+        then cfg.proxy.rootCA
+        else null;
+      system = if pkgs.stdenv.hostPlatform.isLinux then "/etc/ssl/certs/ca-certificates.crt" else "/etc/ssl/cert.pem";
+      combined = "${config.env.DEVENV_STATE}/ca-certificates.crt";
+    in mkMerge [
+      (mkBeforeProcesses {
+        name = "ca-certificates";
+        # the proxy's root certificate is created on its first start
+        after = optional config.shopware.extras.start-proxy.enable "start-proxy";
+        order = mkAfter;
+        exec = ''
+          cat ${escapeShellArg system} ${escapeShellArg rootCA} > ${escapeShellArg combined} || true
+        '';
+      })
 
-    {
-      env.NODE_EXTRA_CA_CERTS = mkDefault combined;
+      {
+        env.NODE_EXTRA_CA_CERTS = mkDefault combined;
+
+        languages.php.ini = ''
+          openssl.cafile = ${combined}
+        '';
+      }
+    ]))
+
+    (mkIf (cfg.caBundle != null) {
+      env.SSL_CERT_FILE = mkDefault cfg.caBundle;
+      env.NODE_EXTRA_CA_CERTS = mkDefault cfg.caBundle;
 
       languages.php.ini = ''
-        openssl.cafile = ${combined}
+        openssl.cafile = ${cfg.caBundle}
+        curl.cainfo = ${cfg.caBundle}
       '';
-    }
-  ]);
+    })
+  ];
 }
