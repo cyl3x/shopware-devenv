@@ -41,5 +41,12 @@ in with lib; {
       env.STOREFRONT_ASSETS_PORT = mkDefault (toString cfg.asset-port);
       env.STOREFRONT_SKIP_SSL_CERT = mkDefault true;
     }
+
+    {
+      processes.storefront-watcher = {
+        exec = "cd ${config.env.DEVENV_ROOT} && composer run watch:storefront";
+        start.enable = false;
+      };
+    }
   ];
 }

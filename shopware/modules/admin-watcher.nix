@@ -33,5 +33,12 @@ in with lib; {
       env.PORT = mkDefault (toString cfg.port);
       env.ADMIN_PORT = mkDefault (toString cfg.port);
     }
+
+    {
+      processes.admin-watcher = {
+        exec = "cd ${config.env.DEVENV_ROOT} && composer run watch:admin";
+        start.enable = false;
+      };
+    }
   ];
 }
