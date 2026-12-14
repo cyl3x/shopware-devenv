@@ -71,6 +71,15 @@ in with lib; {
       defaultText = "<jq '.extra.branch-alias.dev-trunk' composer.json>";
     };
 
+    config-schema = mkOption {
+      description = "Shopware package config schema";
+      readOnly = true;
+      type = types.anything;
+      default = let path = "${config.env.DEVENV_ROOT}/config-schema.json"; in
+        if builtins.pathExists path then builtins.fromJSON (builtins.readFile path) else {};
+      defaultText = "<parsed config-schema.json>";
+    };
+
     git-exclude = mkOption {
       description = ''
         Paths relative to the devenv root, which are added to the local git exclude file (`.git/info/exclude`) on shell entry.
@@ -102,6 +111,8 @@ in with lib; {
     devenv.warnOnNewVersion = false;
     dotenv.disableHint = true;
 
+    # bin/console falls back to prod, public/index.php to dev
+    env.APP_ENV = mkDefault "dev";
     env.APP_URL = mkDefault "${cfg.protocol}://${cfg.domain}:${toString (if cfg.ssl.proxy.enable then cfg.ssl.proxy.port else cfg.port)}";
     env.APP_URL_HTTP = let
       enable = cfg.ssl.standalone.enable || cfg.ssl.proxy.enable;
@@ -159,7 +170,7 @@ in with lib; {
         if [ "$updated" != "$current" ]; then
           mkdir -p "$(dirname "$exclude")"
           printf '%s\n' "$updated" > "$exclude"
-          fi
+        fi
       )
     '';
   };

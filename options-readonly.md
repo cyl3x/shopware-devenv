@@ -1,4 +1,28 @@
+## shopware\.config-schema
+
+Shopware package config schema
+
+
+
+*Type:*
+anything *(read only)*
+
+
+
+*Default:*
+
+```nix
+"<parsed config-schema.json>"
+```
+
+*Declared by:*
+ - [\./shopware/default\.nix](./shopware/default.nix)
+
+
+
 ## shopware\.modules\.admin-watcher\.domain
+
+
 
 Domain on which the admin-watcher is available\.
 
