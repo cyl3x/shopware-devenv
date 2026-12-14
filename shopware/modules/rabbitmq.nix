@@ -19,9 +19,10 @@ in with lib; {
   };
 
   config = mkMergeIf cfg.enable [
-    (mkCaddyProxy {
+    (mkSite {
       inherit (cfg) domain;
-      port = ports.management.value;
+      process = "rabbitmq";
+      port = "management";
     })
 
     {

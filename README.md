@@ -81,6 +81,16 @@ in {
 }
 ```
 
+## How to use (devenv's proxy)
+devenv 2.3+ runs one proxy for all projects and serves `shopware.domain` and the subdomains of the modules (`admin.`, `store.`, `adminer.`, `mailpit.`, `rabbitmq.`) over https:
+```nix
+  shopware.ssl.mode = "devenv";
+  # all instances share mkcert's own CA (`mkcert -CAROOT`), `null` gives each project its own
+  # shopware.ssl.ca-root = null;
+```
+
+devenv asks for sudo to listen on ports 80 and 443. For other ports, export `DEVENV_PROXY_LISTEN=127.0.0.1:<http>` and `DEVENV_PROXY_HTTPS_LISTEN=127.0.0.1:<https>` wherever `devenv` runs: `devenv up` fails while the running proxy listens on other ports, and `APP_URL` takes its port from `DEVENV_PROXY_HTTPS_LISTEN`.
+
 ## Ports
 
 Each service starts at `shopware.port` plus its offset in [`shopware/lib.nix`](./shopware/lib.nix) (`portOffsets`).
@@ -1035,6 +1045,32 @@ null or string
 
 
 
+## shopware\.ssl\.ca-root
+
+
+
+mkcert CA folder (` rootCA.pem `, ` rootCA-key.pem `) for ` ssl.mode = "devenv" `, shared by every instance pointing at it\.
+The default is mkcert’s own folder, so a CA installed with ` mkcert -install ` is reused and trusted once for all instances\.
+` null ` keeps devenv’s folder per project\. devenv runs ` mkcert -install ` only while ` rootCA.pem ` is missing\.
+
+
+
+*Type:*
+null or string
+
+
+
+*Default:*
+
+```nix
+"<mkcert's folder: ~/Library/Application Support/mkcert on macOS, $XDG_DATA_HOME/mkcert or ~/.local/share/mkcert otherwise>"
+```
+
+*Declared by:*
+ - [\./shopware/ssl\.nix](./shopware/ssl.nix)
+
+
+
 ## shopware\.ssl\.mode
 
 
@@ -1043,11 +1079,12 @@ How Shopware is served via https, ` null ` for plain http\.
 
  - ` standalone `: Caddy serves https on ` shopware.port ` with self-signed certificates, http on ` shopware.port + 80 `\.
  - ` proxy `: a second devenv instance serves https on ` ssl.proxy.port `, see ` shopware-proxy.enable `\.
+ - ` devenv `: devenv’s shared proxy (devenv 2\.3+) serves https on ` ssl.proxy.port ` for ` shopware.domain ` and the subdomains of the modules\.
 
 
 
 *Type:*
-null or one of “standalone”, “proxy”
+null or one of “standalone”, “proxy”, “devenv”
 
 
 
@@ -1091,7 +1128,7 @@ null or string
 
 
 
-Port on which the proxy listens\.
+Port on which the proxy serves https\.
 
 
 
@@ -1103,7 +1140,7 @@ Port on which the proxy listens\.
 *Default:*
 
 ```nix
-2000
+"<port of DEVENV_PROXY_HTTPS_LISTEN (443 when unset) with ssl.mode devenv, 2000 otherwise>"
 ```
 
 *Declared by:*
@@ -1129,7 +1166,7 @@ null or string
 *Default:*
 
 ```nix
-"<127.0.0.1 with ssl.mode proxy, null otherwise>"
+"<127.0.0.1 with ssl.mode proxy or devenv, null otherwise>"
 ```
 
 *Declared by:*

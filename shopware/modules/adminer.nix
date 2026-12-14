@@ -1,7 +1,6 @@
 { config, pkgs, ... }@args: let
   lib = import ../lib.nix args;
   cfg = config.shopware.modules.adminer;
-  port = config.processes.adminer.ports.main.value;
 
   # devenv's adminer service uses `<package>/adminer.php` as the php router script, which adminneo does not ship.
   adminneo = pkgs.symlinkJoin {
@@ -27,9 +26,10 @@ in with lib; {
   };
 
   config = mkMergeIf cfg.enable [
-    (mkCaddyProxy {
+    (mkSite {
       inherit (cfg) domain;
-      inherit port;
+      process = "adminer";
+      port = "main";
     })
 
     {

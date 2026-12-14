@@ -18,9 +18,10 @@ in with lib; {
   };
 
   config = mkMergeIf cfg.enable [
-    (mkCaddyProxy {
+    (mkSite {
       inherit (cfg) domain;
-      port = ports.ui.value;
+      process = "mailpit";
+      port = "ui";
     })
 
     {

@@ -81,6 +81,16 @@ in {
 }
 ```
 
+## How to use (devenv's proxy)
+devenv 2.3+ runs one proxy for all projects and serves `shopware.domain` and the subdomains of the modules (`admin.`, `store.`, `adminer.`, `mailpit.`, `rabbitmq.`) over https:
+```nix
+  shopware.ssl.mode = "devenv";
+  # all instances share mkcert's own CA (`mkcert -CAROOT`), `null` gives each project its own
+  # shopware.ssl.ca-root = null;
+```
+
+devenv asks for sudo to listen on ports 80 and 443. For other ports, export `DEVENV_PROXY_LISTEN=127.0.0.1:<http>` and `DEVENV_PROXY_HTTPS_LISTEN=127.0.0.1:<https>` wherever `devenv` runs: `devenv up` fails while the running proxy listens on other ports, and `APP_URL` takes its port from `DEVENV_PROXY_HTTPS_LISTEN`.
+
 ## Ports
 
 Each service starts at `shopware.port` plus its offset in [`shopware/lib.nix`](./shopware/lib.nix) (`portOffsets`).

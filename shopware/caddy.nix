@@ -53,8 +53,8 @@ in with lib; {
       Sets `framework.trusted_proxies` and `TRUSTED_PROXIES`.
     '';
     type = types.nullOr types.str;
-    default = if cfg.ssl.mode == "proxy" then "127.0.0.1" else null;
-    defaultText = "<127.0.0.1 with ssl.mode proxy, null otherwise>";
+    default = if elem cfg.ssl.mode [ "proxy" "devenv" ] then "127.0.0.1" else null;
+    defaultText = "<127.0.0.1 with ssl.mode proxy or devenv, null otherwise>";
   };
 
   config = mkIf cfg.enable {
@@ -76,6 +76,12 @@ in with lib; {
       php = config.languages.php.package;
     });
     services.caddy.virtualHosts = lib.mkOverride 60 {};
+    processes.caddy = mkIf (cfg.ssl.mode == "devenv") ({
+      ports.http.allocate = cfg.port;
+    } // optionalAttrs hasDevenvProxy {
+      proxy.hostname = cfg.domain;
+      proxy.https.enable = true;
+    });
     services.caddy.config = let
       content = phpConfig: ''
         @default {
@@ -97,7 +103,7 @@ in with lib; {
         }
       '');
 
-      port = if cfg.ssl.mode == "standalone" then portOf "http-fallback" else cfg.port;
+      port = httpPort;
 
       bind = lib.optionalString (cfg.listen != null) "bind ${cfg.listen}";
     in ''

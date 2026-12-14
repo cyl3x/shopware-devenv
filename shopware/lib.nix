@@ -1,4 +1,4 @@
-{ config, lib, ... }:
+{ config, lib, options, ... }:
 lib // rec {
   # Wins over devenv's own `mkDefault`s, loses to plain definitions
   mkDefault = lib.mkOverride 900;
@@ -36,28 +36,45 @@ lib // rec {
 
   portOf = name: config.shopware.port + portOffsets.${name};
 
-  mkCaddyProxy = {
-    domain,
-    port,
-    http ? config.shopware.ssl.mode != "proxy",
-    https ? config.shopware.ssl.mode == "standalone",
-    host ? "127.0.0.1",
-  }: let
-    swPort = if config.shopware.ssl.mode == "standalone" then portOf "http-fallback" else config.shopware.port;
+  # The shop's domains compare without the scheme's default port
+  mkUrl = scheme: host: port:
+    "${scheme}://${host}${lib.optionalString (port != { http = 80; https = 443; }.${scheme}) ":${toString port}"}";
+
+  # Port Caddy serves the shop on over http
+  httpPort = let mode = config.shopware.ssl.mode; in
+    if mode == "standalone" then portOf "http-fallback"
+    else if mode == "devenv" then config.processes.caddy.ports.http.value
+    else config.shopware.port;
+
+  # devenv before 2.3 has no proxy options, defining them fails even under a false `mkIf`
+  hasDevenvProxy = options.process ? proxy;
+
+  # A service on its own domain: a route of devenv's proxy, else a Caddy site
+  mkSite = { domain, process, port, http ? true }: let
+    mode = config.shopware.ssl.mode;
+    upstream = "http://127.0.0.1:${toString config.processes.${process}.ports.${port}.value}";
     bind = lib.optionalString (config.shopware.listen != null) "bind ${config.shopware.listen}";
-  in {
-    services.caddy.config = (lib.optionalString http ''
-      http://${domain}:${toString swPort} {
-        ${bind}
-        reverse_proxy http://${host}:${toString port}
-      }
-    '') + (lib.optionalString https ''
-      https://${domain}:${toString config.shopware.port} {
-        ${bind}
-        reverse_proxy http://${host}:${toString port}
-      }
-    '');
-  };
+  in lib.mkMerge [
+    (lib.mkIf (mode == "devenv") (lib.optionalAttrs hasDevenvProxy {
+      processes.${process} = {
+        ports.${port}.proxy.hostname = domain;
+        proxy.https.enable = true;
+      };
+    }))
+    (lib.mkIf (mode != "devenv") {
+      services.caddy.config = (lib.optionalString (http && mode != "proxy") ''
+        http://${domain}:${toString httpPort} {
+          ${bind}
+          reverse_proxy ${upstream}
+        }
+      '') + (lib.optionalString (mode == "standalone") ''
+        https://${domain}:${toString config.shopware.port} {
+          ${bind}
+          reverse_proxy ${upstream}
+        }
+      '');
+    })
+  ];
 
   # Runs `exec` before any process is started.
   # The native process manager does not support `process.manager.before`, a task is used instead.

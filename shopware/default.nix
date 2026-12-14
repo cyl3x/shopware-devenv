@@ -108,10 +108,8 @@ in with lib; {
 
     # bin/console falls back to prod, public/index.php to dev
     env.APP_ENV = mkDefault "dev";
-    env.APP_URL = mkDefault "${cfg.protocol}://${cfg.domain}:${toString (if cfg.ssl.mode == "proxy" then cfg.ssl.proxy.port else cfg.port)}";
-    env.APP_URL_HTTP = let
-      port = if cfg.ssl.mode == "standalone" then portOf "http-fallback" else cfg.port;
-    in optionalEnv (cfg.ssl.mode != null) "http://${cfg.domain}:${toString port}";
+    env.APP_URL = mkDefault (mkUrl cfg.protocol cfg.domain (if elem cfg.ssl.mode [ "proxy" "devenv" ] then cfg.ssl.proxy.port else cfg.port));
+    env.APP_URL_HTTP = optionalEnv (cfg.ssl.mode != null) (mkUrl "http" cfg.domain httpPort);
 
     env.APP_SECRET = mkDefault defaultAppSecret;
 

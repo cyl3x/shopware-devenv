@@ -18,9 +18,10 @@ in with lib; {
   };
 
   config = mkMergeIf cfg.enable [
-    (mkCaddyProxy {
+    (mkSite {
       inherit (cfg) domain;
-      port = ports.http.value;
+      process = "storefront-watcher";
+      port = "http";
       http = false;
     })
 
