@@ -28,10 +28,14 @@ in with lib; {
     processes.messenger = {
       exec = "${config.env.DEVENV_ROOT}/bin/console messenger:consume --time-limit=${toString cfg.time-limit} ${lib.strings.concatStringsSep " " cfg.args}";
       after = lists.optional config.shopware.modules.mysql.enable "devenv:processes:mysql";
+      # devenv 2.4 treats `max = null` as 5 restarts per lifetime; a window lets the budget refill
       restart = {
         on = "always";
-        max = null;
+        max = 5;
+        window = 60;
       };
+      # Without a probe, devenv leaves a process in "starting" after an automatic restart
+      ready.exec = "true";
       process-compose = {
         availability = {
           restart = "always";
