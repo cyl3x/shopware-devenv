@@ -19,13 +19,16 @@ rec {
     swPort = if config.shopware.ssl.standalone.enable
       then config.shopware.ssl.standalone.fallbackPort
       else config.shopware.port;
+    bind = lib.optionalString (config.shopware.listen != null) "bind ${config.shopware.listen}";
   in {
     services.caddy.config = (lib.optionalString http ''
       http://${domain}:${toString swPort} {
+        ${bind}
         reverse_proxy http://${host}:${toString port}
       }
     '') + (lib.optionalString https ''
       https://${domain}:${toString config.shopware.port} {
+        ${bind}
         reverse_proxy http://${host}:${toString port}
       }
     '');

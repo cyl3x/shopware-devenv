@@ -474,6 +474,31 @@ list of string
 
 
 
+## shopware\.listen
+
+
+
+Address the Caddy site binds to, rendered as ` bind <address> `, e\.g\. ` 127.0.0.1 ` to keep the site off the network\.
+` null ` listens on all interfaces\.
+
+
+
+*Type:*
+null or string
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [\./shopware/caddy\.nix](./shopware/caddy.nix)
+
+
+
 ## shopware\.modules\.admin-watcher\.enable
 
 

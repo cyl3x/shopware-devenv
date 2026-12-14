@@ -36,6 +36,15 @@ in with lib; {
     };
   };
 
+  options.shopware.listen = mkOption {
+    description = ''
+      Address the Caddy site binds to, rendered as `bind <address>`, e.g. `127.0.0.1` to keep the site off the network.
+      `null` listens on all interfaces.
+    '';
+    type = types.nullOr types.str;
+    default = null;
+  };
+
   options.shopware.trusted-proxies = mkOption {
     description = ''
       Comma separated addresses of a reverse proxy in front, whose `X-Forwarded-*` headers Symfony trusts.
@@ -90,6 +99,8 @@ in with lib; {
       port = if cfg.ssl.standalone.enable
         then cfg.ssl.standalone.fallbackPort
         else cfg.port;
+
+      bind = lib.optionalString (cfg.listen != null) "bind ${cfg.listen}";
     in ''
       {
         auto_https disable_redirects
@@ -98,10 +109,12 @@ in with lib; {
       }
 
       :${toString port} {
+        ${bind}
         ${content ""}
       }
     '' + (lib.optionalString cfg.ssl.standalone.enable ''
       https://${cfg.domain}:${toString cfg.port} {
+        ${bind}
         ${content ""}
       }
     '') + (lib.optionalString cfg.extras.public.enable ''
