@@ -1,7 +1,5 @@
-{ config, lib, ... }: with lib; let
-  concatStrings = builtins.concatStringsSep ''
-  '';
-
+{ config, lib, ... }@args: with lib; let
+  inherit (import ./shopware/lib.nix args) portOffsets;
   cfg = config.shopware-proxy;
 
   genProxy = domain: port: ''
@@ -10,13 +8,16 @@
     }
   '';
 
-  genPlatform = domain: port: concatStrings [
-    (optionalString cfg.modules.admin-watcher (genProxy domain port))
-    (optionalString cfg.modules.admin-watcher (genProxy "admin.${domain}" (port + 1)))
-    (optionalString cfg.modules.store-watcher (genProxy "store.${domain}" (port + 2)))
-    (optionalString cfg.modules.adminer (genProxy "adminer.${domain}" (port + 3)))
-    (optionalString cfg.modules.mailpit (genProxy "mailpit.${domain}" (port + 7)))
-    (optionalString cfg.modules.rabbitmq (genProxy "rabbitmq.${domain}" (port + 11)))
+  genPlatform = domain: port: let
+    module = name: subdomain: offset:
+      optionalString cfg.modules.${name} (genProxy "${subdomain}.${domain}" (port + portOffsets.${offset}));
+  in concatStrings [
+    (genProxy domain port)
+    (module "admin-watcher" "admin" "admin-watcher")
+    (module "store-watcher" "store" "store-watcher")
+    (module "adminer" "adminer" "adminer")
+    (module "mailpit" "mailpit" "mailpit")
+    (module "rabbitmq" "rabbitmq" "rabbitmq-management")
   ];
 in {
   options.shopware-proxy = {
@@ -74,10 +75,10 @@ in {
       };
     };
     update-modules-path = mkOption {
-        description = "Path to recursively update modules in";
-        type = types.str;
-        default = ".";
-      };
+      description = "Path to recursively update modules in.";
+      type = types.str;
+      default = ".";
+    };
   };
 
   config = mkIf cfg.enable {
@@ -88,9 +89,9 @@ in {
         skip_install_trust
       }
 
-      ${concatStrings (builtins.attrValues (builtins.mapAttrs genPlatform cfg.platforms))}
+      ${concatStrings (mapAttrsToList genPlatform cfg.platforms)}
 
-      ${concatStrings (builtins.attrValues (builtins.mapAttrs genProxy cfg.apps))}
+      ${concatStrings (mapAttrsToList genProxy cfg.apps)}
     '';
 
     scripts."caddy-setcap".exec = ''sudo setcap CAP_NET_BIND_SERVICE=+eip "${config.services.caddy.package}/bin/caddy"'';

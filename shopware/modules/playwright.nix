@@ -4,10 +4,7 @@
 in with lib; {
   options.shopware.modules.playwright = {
     enable = mkOption {
-      description = ''
-      Enable configuration for playwright. A `playwright` command will be available.
-      Use for systems like NixOS, where `npx run playwight install` not work. 
-      '';
+      description = "Enable a `playwright` command with browsers from nix, for systems like NixOS where `npx playwright install` does not work.";
       type = types.bool;
       default = true;
     };

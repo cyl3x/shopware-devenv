@@ -6,13 +6,12 @@ in with lib; {
   # ordering is important, as last config comes first
   # caddyfile needs to be ordered
   imports = [
+    ./compat.nix
     ./ssl.nix
-    ./scripts.nix
 
     ./modules/admin-watcher.nix
     ./modules/adminer.nix
     ./modules/blackfire.nix
-    ./modules/cypress.nix
     ./modules/elasticsearch.nix
     ./modules/javascript.nix
     ./modules/mailpit.nix
@@ -27,7 +26,6 @@ in with lib; {
     ./modules/xdebug.nix
 
     ./extras/monolog.nix
-    ./extras/start-proxy.nix
     ./extras/vscode-workspace.nix
 
     ./caddy.nix
@@ -46,7 +44,7 @@ in with lib; {
       '';
       type = types.str;
       default = let
-        basename = strings.removePrefix "platform_" (builtins.baseNameOf config.env.DEVENV_ROOT);
+        basename = strings.removePrefix "platform_" (builtins.baseNameOf config.devenv.root);
         subdomain = if basename == "platform" then "trunk" else basename;
       in subdomain + ".localhost";
       defaultText = "<part-of-dirname>.localhost";
@@ -61,13 +59,13 @@ in with lib; {
       description = "Determines the protocol used to access Shopware.";
       readOnly = true;
       type = types.enum ["http" "https"];
-      default = if cfg.ssl.proxy.enable || cfg.ssl.standalone.enable then "https" else "http";
+      default = if cfg.ssl.mode != null then "https" else "http";
     };
 
     version = mkOption {
-      description = "Shopware version, will be autodetected.";
-      type = types.enum ["6.4" "6.5" "6.6" "6.7" "6.8"];
-      default = builtins.substring 0 3 (builtins.fromJSON (builtins.readFile "${config.env.DEVENV_ROOT}/composer.json")).extra.branch-alias.dev-trunk;
+      description = "Shopware minor version, e.g. `6.7`, detected from composer.json.";
+      type = types.str;
+      default = builtins.substring 0 3 (builtins.fromJSON (builtins.readFile "${config.devenv.root}/composer.json")).extra.branch-alias.dev-trunk;
       defaultText = "<jq '.extra.branch-alias.dev-trunk' composer.json>";
     };
 
@@ -75,7 +73,7 @@ in with lib; {
       description = "Shopware package config schema";
       readOnly = true;
       type = types.anything;
-      default = let path = "${config.env.DEVENV_ROOT}/config-schema.json"; in
+      default = let path = "${config.devenv.root}/config-schema.json"; in
         if builtins.pathExists path then builtins.fromJSON (builtins.readFile path) else {};
       defaultText = "<parsed config-schema.json>";
     };
@@ -89,7 +87,7 @@ in with lib; {
       '';
       type = types.listOf types.str;
       default = [ "devenv.nix" "devenv.lock" ]
-        ++ lists.optional cfg.extras.vscode-workspace.enable "${builtins.baseNameOf config.env.DEVENV_ROOT}.code-workspace";
+        ++ lists.optional cfg.extras.vscode-workspace.enable "${builtins.baseNameOf config.devenv.root}.code-workspace";
       defaultText = literalExpression ''[ "devenv.nix" "devenv.lock" ] ++ optional extras.vscode-workspace.enable "<dirname>.code-workspace"'';
     };
   };
@@ -97,34 +95,32 @@ in with lib; {
   config = mkIf cfg.enable {
     assertions = [
       {
-        assertion = !(cfg.ssl.standalone.enable && cfg.ssl.proxy.enable);
-        message = ''
-          `shopware.ssl.standalone.enable` and `shopware.ssl.proxy.enable` are both set.
-          Only one of the two may be set. Disable one of the two options.
-        '';
+        assertion = versionAtLeast cfg.version "6.5";
+        message = "Shopware ${cfg.version} is not supported, 6.5 or newer is required.";
       }
     ];
 
     packages = with pkgs; [ gnupatch gnused symfony-cli jq ];
 
-    process.manager.implementation = lib.mkDefault "native";
+    process.manager.implementation = mkDefault "native";
     devenv.warnOnNewVersion = false;
     dotenv.disableHint = true;
 
     # bin/console falls back to prod, public/index.php to dev
     env.APP_ENV = mkDefault "dev";
-    env.APP_URL = mkDefault "${cfg.protocol}://${cfg.domain}:${toString (if cfg.ssl.proxy.enable then cfg.ssl.proxy.port else cfg.port)}";
+    env.APP_URL = mkDefault "${cfg.protocol}://${cfg.domain}:${toString (if cfg.ssl.mode == "proxy" then cfg.ssl.proxy.port else cfg.port)}";
     env.APP_URL_HTTP = let
-      enable = cfg.ssl.standalone.enable || cfg.ssl.proxy.enable;
-      port = if cfg.ssl.standalone.enable then cfg.ssl.standalone.fallbackPort else cfg.port;
-    in optionalEnv enable "http://${cfg.domain}:${toString port}";
+      port = if cfg.ssl.mode == "standalone" then portOf "http-fallback" else cfg.port;
+    in optionalEnv (cfg.ssl.mode != null) "http://${cfg.domain}:${toString port}";
 
-    env.APP_SECRET = lib.mkDefault defaultAppSecret;
-    
+    env.APP_SECRET = mkDefault defaultAppSecret;
+
     env.STOREFRONT_PATH = mkDefault "${config.env.DEVENV_ROOT}/src/Storefront/Resources/app/storefront";
     env.ADMIN_PATH = mkDefault "${config.env.DEVENV_ROOT}/src/Administration/Resources/app/administration";
 
-    env.SERVICE_REGISTRY_URL = lib.mkDefault "https://registry.staging-services.shopware.io";
+    env.SERVICE_REGISTRY_URL = mkDefault "https://registry.staging-services.shopware.io";
+
+    scripts.console.exec = ''${config.env.DEVENV_ROOT}/bin/console "$@"'';
 
     scripts."update-module".exec = (builtins.readFile ../update_modules.bash) + ''
       [ -f '${config.env.DEVENV_ROOT}/devenv.local.nix' ] && update_module '${config.env.DEVENV_ROOT}/devenv.local.nix'

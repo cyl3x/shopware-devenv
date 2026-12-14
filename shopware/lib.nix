@@ -1,24 +1,49 @@
 { config, lib, ... }:
-rec {
-  inherit (lib) mkAfter mkBefore mkMerge mkOption types strings optionalString lists attrsets escapeShellArg escapeShellArgs literalExpression getName;
-
+lib // rec {
+  # Wins over devenv's own `mkDefault`s, loses to plain definitions
   mkDefault = lib.mkOverride 900;
+
+  # Gates every definition on `shopware.enable`, the proxy role imports the same modules
+  mkIf = c: lib.mkIf (c && config.shopware.enable);
+
+  mkMergeIf = con: list: mkIf con (lib.mkMerge list);
 
   optionalEnv = condition: value: mkDefault (if condition then value else null);
 
   # publicly known, must not be used for anything reachable from the outside
   defaultAppSecret = "def00000bb5acb32b54ff8ee130270586eec0e878f7337dc7a837acc31d3ff00f93a56b595448b4b29664847dd51991b3314ff65aeeeb761a133b0ec0e070433bff08e48";
 
+  # Offsets from `shopware.port`, shopware-proxy.nix derives the same ports from them
+  portOffsets = {
+    admin-watcher = 1;
+    store-watcher = 2;
+    adminer = 3;
+    store-watcher-assets = 4;
+    redis = 5;
+    mysql = 6;
+    mailpit = 7;
+    mailpit-smtp = 8;
+    var-dump-server = 9;
+    rabbitmq = 10;
+    rabbitmq-management = 11;
+    opensearch = 12;
+    opensearch-transport = 13;
+    public = 14;
+    xdebug = 15;
+    blackfire = 16;
+    http-fallback = 80;
+  };
+
+  portOf = name: config.shopware.port + portOffsets.${name};
+
   mkCaddyProxy = {
     domain,
     port,
-    http ? (!config.shopware.ssl.proxy.enable),
-    https ? config.shopware.ssl.standalone.enable,
+    http ? config.shopware.ssl.mode != "proxy",
+    https ? config.shopware.ssl.mode == "standalone",
     host ? "127.0.0.1",
   }: let
-    swPort = if config.shopware.ssl.standalone.enable
-      then config.shopware.ssl.standalone.fallbackPort
-      else config.shopware.port;
+    swPort = if config.shopware.ssl.mode == "standalone" then portOf "http-fallback" else config.shopware.port;
     bind = lib.optionalString (config.shopware.listen != null) "bind ${config.shopware.listen}";
   in {
     services.caddy.config = (lib.optionalString http ''
@@ -33,13 +58,13 @@ rec {
       }
     '');
   };
-  
+
   # Runs `exec` before any process is started.
   # The native process manager does not support `process.manager.before`, a task is used instead.
   # `after` orders the task after other `shopware:<name>` tasks, `order` (mkBefore/mkAfter) does the same for `process.manager.before`.
   mkBeforeProcesses = { name, exec, after ? [], order ? (x: x) }: let
     isNative = config.process.manager.implementation == "native";
-  in mkMerge [
+  in lib.mkMerge [
     (lib.mkIf isNative {
       tasks."shopware:${name}" = {
         inherit exec;
@@ -51,10 +76,4 @@ rec {
       process.manager.before = order exec;
     })
   ];
-
-  mkIf = c: lib.mkIf (c && config.shopware.enable);
-
-  mkMergeIf = con: list: mkIf con (mkMerge list);
-
-  compareSWVersion = version: builtins.compareVersions version config.shopware.version;
 }

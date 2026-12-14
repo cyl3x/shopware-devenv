@@ -1,6 +1,7 @@
 { config, ... }@args: let
   lib = import ../lib.nix args;
   cfg = config.shopware.modules.elasticsearch;
+  url = "http://127.0.0.1:${toString config.processes.opensearch.ports.http.value}";
 in with lib; {
   options.shopware.modules.elasticsearch = {
     enable = mkOption {
@@ -8,31 +9,20 @@ in with lib; {
       type = types.bool;
       default = false;
     };
-    port = mkOption {
-      description = "Port on which elasticsearch is available. Allocated by devenv, starting from `shopware.port + 12`.";
-      readOnly = true;
-      type = types.port;
-      default = config.processes.opensearch.ports.http.value;
-      defaultText = "<allocated, starting from shopware.port + 12>";
-    };
-    tcp-port = mkOption {
-      description = "TCP port on which elasticsearch is available. Allocated by devenv, starting from `shopware.port + 13`.";
-      readOnly = true;
-      type = types.port;
-      default = config.processes.opensearch.ports.transport.value;
-      defaultText = "<allocated, starting from shopware.port + 13>";
-    };
   };
 
   config = mkIf cfg.enable {
-    env.OPENSEARCH_URL = mkDefault "http://127.0.0.1:${toString cfg.port}";
-    env.ADMIN_OPENSEARCH_URL = mkDefault "http://127.0.0.1:${toString cfg.port}";
+    env.OPENSEARCH_URL = mkDefault url;
+    env.ADMIN_OPENSEARCH_URL = mkDefault url;
+    env.SHOPWARE_ES_ENABLED = mkDefault "1";
+    env.SHOPWARE_ES_INDEXING_ENABLED = mkDefault "1";
+    env.SHOPWARE_ADMIN_ES_ENABLED = mkDefault "1";
     env.SHOPWARE_ES_THROW_EXCEPTION = mkDefault "1";
 
     services.opensearch = {
       enable = mkDefault true;
-      settings."http.port" = mkDefault (config.shopware.port + 12);
-      settings."transport.port" = mkDefault (config.shopware.port + 13);
+      settings."http.port" = mkDefault (portOf "opensearch");
+      settings."transport.port" = mkDefault (portOf "opensearch-transport");
     };
   };
 }

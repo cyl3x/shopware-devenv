@@ -1,10 +1,11 @@
-{ config, lib, pkgs, ... }@args: let
-  inherit (import ./lib.nix args) defaultAppSecret optionalEnv;
+{ config, pkgs, ... }@args: let
+  lib = import ./lib.nix args;
   cfg = config.shopware;
 in with lib; {
   options.shopware.extras.frankenphp = {
     enable = mkOption {
       description = "Enable FrankenPHP. HIGHLY EXPERIMENTAL!";
+      type = types.bool;
       default = false;
     };
   };
@@ -16,7 +17,7 @@ in with lib; {
         Symfony dev tooling, fragments, the installer, the administration and the Admin API are blocked, the Symfony profiler does not collect.
 
         Requires a non-default `APP_SECRET`, the public hostname has to be added as a sales channel domain (`https://`).
-        The endpoint is exported as `APP_HTTP_PUBLIC`.
+        The endpoint is exported as `APP_URL_PUBLIC`.
       '';
       type = types.bool;
       default = false;
@@ -24,9 +25,9 @@ in with lib; {
     port = mkOption {
       description = "Port of the public entry, only bound to `127.0.0.1`.";
       type = types.port;
-      default = cfg.port + 14;
+      default = portOf "public";
     };
-    blockedPaths = mkOption {
+    blocked-paths = mkOption {
       description = ''
         Caddy path matchers answered with a 404 on the public entry.
         Substring matchers also cover sales channel domain prefixes like `/en/_fragment`, `*.php/*` covers `/index.php/_profiler`.
@@ -52,8 +53,8 @@ in with lib; {
       Sets `framework.trusted_proxies` and `TRUSTED_PROXIES`.
     '';
     type = types.nullOr types.str;
-    default = if cfg.ssl.proxy.enable then "127.0.0.1" else null;
-    defaultText = "<127.0.0.1 with ssl.proxy.enable, null otherwise>";
+    default = if cfg.ssl.mode == "proxy" then "127.0.0.1" else null;
+    defaultText = "<127.0.0.1 with ssl.mode proxy, null otherwise>";
   };
 
   config = mkIf cfg.enable {
@@ -67,7 +68,7 @@ in with lib; {
       }
     ];
 
-    env.APP_HTTP_PUBLIC = optionalEnv cfg.extras.public.enable "http://127.0.0.1:${toString cfg.extras.public.port}";
+    env.APP_URL_PUBLIC = optionalEnv cfg.extras.public.enable "http://127.0.0.1:${toString cfg.extras.public.port}";
     env.TRUSTED_PROXIES = optionalEnv (cfg.trusted-proxies != null) cfg.trusted-proxies;
 
     services.caddy.enable = true;
@@ -96,9 +97,7 @@ in with lib; {
         }
       '');
 
-      port = if cfg.ssl.standalone.enable
-        then cfg.ssl.standalone.fallbackPort
-        else cfg.port;
+      port = if cfg.ssl.mode == "standalone" then portOf "http-fallback" else cfg.port;
 
       bind = lib.optionalString (cfg.listen != null) "bind ${cfg.listen}";
     in ''
@@ -112,7 +111,7 @@ in with lib; {
         ${bind}
         ${content ""}
       }
-    '' + (lib.optionalString cfg.ssl.standalone.enable ''
+    '' + (lib.optionalString (cfg.ssl.mode == "standalone") ''
       https://${cfg.domain}:${toString cfg.port} {
         ${bind}
         ${content ""}
@@ -121,8 +120,8 @@ in with lib; {
       :${toString cfg.extras.public.port} {
         bind 127.0.0.1
 
-        ${lib.optionalString (cfg.extras.public.blockedPaths != []) ''
-          @blocked path ${concatStringsSep " " cfg.extras.public.blockedPaths}
+        ${lib.optionalString (cfg.extras.public.blocked-paths != []) ''
+          @blocked path ${concatStringsSep " " cfg.extras.public.blocked-paths}
           respond @blocked 404
         ''}
 
@@ -133,7 +132,7 @@ in with lib; {
           -X-Powered-By
         }
 
-        # tunnels terminate tls, symfony only trusts forwarded headers with `ssl.proxy`
+        # tunnels terminate tls, symfony only trusts forwarded headers with `ssl.mode = "proxy"`
         ${content ''
           env HTTPS "on"
           env PROFILER_COLLECT "0"

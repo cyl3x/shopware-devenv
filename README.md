@@ -22,7 +22,7 @@ in {
 
   shopware.enable = true;
   shopware.port = 3000;
-  shopware.ssl.standalone.enable = true;
+  shopware.ssl.mode = "standalone";
 
   # if not set, the domain is derived from the directory name (`platform_` is stripped)
   # shopware.domain = "dev.localhost";
@@ -45,9 +45,9 @@ in {
   shopware.enable = true;
   shopware.port = 3000;
   # Read more about it below under "Options"
-  shopware.ssl.proxy.enable = true;
-  # Devenv folder of the proxy server. If not set, the parent directory is assumed
-  # shopware.ssl.proxy.devenv = "../.devenv"
+  shopware.ssl.mode = "proxy";
+  # Directory of the proxy's devenv project, defaults to the parent directory
+  # shopware.ssl.proxy.devenv = "../devenv";
 }
 
 ```
@@ -80,6 +80,11 @@ in {
   };
 }
 ```
+
+## Ports
+
+Each service starts at `shopware.port` plus its offset in [`shopware/lib.nix`](./shopware/lib.nix) (`portOffsets`).
+devenv moves a port up if it is taken, `devenv processes list` shows the allocated ones.
 
 ## Utility scripts & helpers
 
@@ -163,7 +168,7 @@ Enable FrankenPHP\. HIGHLY EXPERIMENTAL!
 
 
 *Type:*
-unspecified value
+boolean
 
 
 
@@ -182,7 +187,7 @@ false
 
 
 
-Enable configure monolog, muting or redirecting channels\.
+Enable muting and redirecting monolog channels\.
 
 
 
@@ -270,7 +275,7 @@ Enable a second http entry on ` 127.0.0.1 `, meant to be exposed to the public, 
 Symfony dev tooling, fragments, the installer, the administration and the Admin API are blocked, the Symfony profiler does not collect\.
 
 Requires a non-default ` APP_SECRET `, the public hostname has to be added as a sales channel domain (` https:// `)\.
-The endpoint is exported as ` APP_HTTP_PUBLIC `\.
+The endpoint is exported as ` APP_URL_PUBLIC `\.
 
 
 
@@ -290,7 +295,7 @@ false
 
 
 
-## shopware\.extras\.public\.blockedPaths
+## shopware\.extras\.public\.blocked-paths
 
 
 
@@ -350,30 +355,6 @@ Port of the public entry, only bound to ` 127.0.0.1 `\.
 
 
 
-## shopware\.extras\.start-proxy\.enable
-
-
-
-Enable to start the ssl proxy server together with devenv\.
-
-
-
-*Type:*
-boolean
-
-
-
-*Default:*
-
-```nix
-false
-```
-
-*Declared by:*
- - [\./shopware/extras/start-proxy\.nix](./shopware/extras/start-proxy.nix)
-
-
-
 ## shopware\.extras\.vscode-workspace\.enable
 
 
@@ -399,11 +380,11 @@ false
 
 
 
-## shopware\.extras\.vscode-workspace\.excludedPlugins
+## shopware\.extras\.vscode-workspace\.excluded-plugins
 
 
 
-List of plugin folder names exlcuded from the workspace
+Plugin folder names excluded from the workspace\.
 
 
 
@@ -589,35 +570,11 @@ Base port for blackfire’s socket to listen on\. devenv allocates the next free
 *Default:*
 
 ```nix
-3011
+3016
 ```
 
 *Declared by:*
  - [\./shopware/modules/blackfire\.nix](./shopware/modules/blackfire.nix)
-
-
-
-## shopware\.modules\.cypress\.enable
-
-
-
-Enable cypress and necessary configuration\.
-
-
-
-*Type:*
-boolean
-
-
-
-*Default:*
-
-```nix
-false
-```
-
-*Declared by:*
- - [\./shopware/modules/cypress\.nix](./shopware/modules/cypress.nix)
 
 
 
@@ -721,7 +678,7 @@ false
 
 
 
-Additional arguments to pass to the messenger consumer\.
+Arguments passed to ` messenger:consume `\.
 
 
 
@@ -733,7 +690,7 @@ list of string
 *Default:*
 
 ```nix
-"<-vv default for 6.4, -vv async low_priority for 6.5, -vv --all otherwise>"
+"<-vv async low_priority before 6.7, -vv --all otherwise>"
 ```
 
 *Declared by:*
@@ -745,12 +702,12 @@ list of string
 
 
 
-The time limit in seconds the worker can handle new messages\. The messenger will restart after this time\.
+Seconds after which the worker exits to pick up code changes, devenv restarts it\.
 
 
 
 *Type:*
-signed integer
+positive integer, meaning >0
 
 
 
@@ -841,8 +798,7 @@ true
 
 
 
-Enable configuration for playwright\. A ` playwright ` command will be available\.
-Use for systems like NixOS, where ` npx run playwight install ` not work\.
+Enable a ` playwright ` command with browsers from nix, for systems like NixOS where ` npx playwright install ` does not work\.
 
 
 
@@ -914,7 +870,7 @@ true
 
 
 
-Enable configuration for the store-watcher
+Enable configuration for the store-watcher\.
 
 
 
@@ -938,7 +894,7 @@ true
 
 
 
-Enable configuration for the var-dump-server\. Will also create a shotcut ` dump-server `\.
+Enable configuration for the var-dump-server and a ` dump-server ` shortcut\.
 
 
 
@@ -982,23 +938,23 @@ true
 
 
 
-## shopware\.modules\.xdebug\.logging
+## shopware\.modules\.xdebug\.log-level
 
 
 
-Enable Xdebug logging\. Alternatively, set the log level\.
+Xdebug log level, ` null ` disables logging\.
 
 
 
 *Type:*
-signed integer or boolean
+null or integer between 0 and 10 (both inclusive)
 
 
 
 *Default:*
 
 ```nix
-false
+null
 ```
 
 *Declared by:*
@@ -1022,7 +978,7 @@ Port for Xdebug to listen on\.
 *Default:*
 
 ```nix
-3010
+3015
 ```
 
 *Declared by:*
@@ -1054,47 +1010,24 @@ The base port on which Shopware will be available\. All sub services will be der
 
 
 
-## shopware\.scripts\.console
+## shopware\.ssl\.ca-bundle
 
 
 
-Wrapper to use ` bin/console ` in any directory\.
+CA bundle including the system roots, trusted by node\.js, php and curl\.
+The default is generated from the system roots and the root certificate of ` ssl.mode `\.
 
 
 
 *Type:*
-boolean
+null or string
 
 
 
 *Default:*
 
 ```nix
-true
-```
-
-*Declared by:*
- - [\./shopware/scripts\.nix](./shopware/scripts.nix)
-
-
-
-## shopware\.ssl\.enableCerts
-
-
-
-Enable creation of a trusted root cert for node\.js and php\.
-
-
-
-*Type:*
-boolean
-
-
-
-*Default:*
-
-```nix
-false
+"<generated with ssl.mode, null otherwise>"
 ```
 
 *Declared by:*
@@ -1102,17 +1035,19 @@ false
 
 
 
-## shopware\.ssl\.caBundle
+## shopware\.ssl\.mode
 
 
 
-Path to a CA bundle, system roots included, trusted by node\.js, php and curl, e\.g\. for a reverse proxy in front\.
-Replaces the bundle of ` enableCerts `\.
+How Shopware is served via https, ` null ` for plain http\.
+
+ - ` standalone `: Caddy serves https on ` shopware.port ` with self-signed certificates, http on ` shopware.port + 80 `\.
+ - ` proxy `: a second devenv instance serves https on ` ssl.proxy.port `, see ` shopware-proxy.enable `\.
 
 
 
 *Type:*
-null or string
+null or one of “standalone”, “proxy”
 
 
 
@@ -1127,49 +1062,24 @@ null
 
 
 
-## shopware\.ssl\.proxy\.enable
-
-
-
-Enable ssl via proxy\. Shopware will be available via https by default\. Used domain will taken from ` shopware.domain `\.
-
-No other webserver configuration will be done, it’s assumed that a second devenv instance is running as proxy\. See ` shopware-proxy.enable ` for more information\.
-
-
-
-*Type:*
-boolean
-
-
-
-*Default:*
-
-```nix
-false
-```
-
-*Declared by:*
- - [\./shopware/ssl\.nix](./shopware/ssl.nix)
-
-
-
 ## shopware\.ssl\.proxy\.devenv
 
 
 
-Path to the devenv instance that serves as proxy\.
+Directory of the devenv project serving as proxy\. It is started before the processes and its root certificate is trusted\.
+` null ` if the proxy is managed elsewhere, its certificate then has to be part of ` ssl.ca-bundle `\.
 
 
 
 *Type:*
-string
+null or string
 
 
 
 *Default:*
 
 ```nix
-"<devenv-root>/.devenv"
+"<devenv-root>/.."
 ```
 
 *Declared by:*
@@ -1181,12 +1091,12 @@ string
 
 
 
-Port on which the proxy runs\.
+Port on which the proxy listens\.
 
 
 
 *Type:*
-null or 16 bit unsigned integer; between 0 and 65535 (both inclusive)
+16 bit unsigned integer; between 0 and 65535 (both inclusive)
 
 
 
@@ -1194,55 +1104,6 @@ null or 16 bit unsigned integer; between 0 and 65535 (both inclusive)
 
 ```nix
 2000
-```
-
-*Declared by:*
- - [\./shopware/ssl\.nix](./shopware/ssl.nix)
-
-
-
-## shopware\.ssl\.standalone\.enable
-
-
-
-Enable standalone ssl\. Shopware will be available via https by default\. A fallback port can be defined for http\.
-Self signed certificates will generated by caddy\.
-
-
-
-*Type:*
-boolean
-
-
-
-*Default:*
-
-```nix
-false
-```
-
-*Declared by:*
- - [\./shopware/ssl\.nix](./shopware/ssl.nix)
-
-
-
-## shopware\.ssl\.standalone\.fallbackPort
-
-
-
-Fallback port for http
-
-
-
-*Type:*
-null or 16 bit unsigned integer; between 0 and 65535 (both inclusive)
-
-
-
-*Default:*
-
-```nix
-3080
 ```
 
 *Declared by:*
@@ -1268,7 +1129,7 @@ null or string
 *Default:*
 
 ```nix
-"<127.0.0.1 with ssl.proxy.enable, null otherwise>"
+"<127.0.0.1 with ssl.mode proxy, null otherwise>"
 ```
 
 *Declared by:*
@@ -1280,12 +1141,12 @@ null or string
 
 
 
-Shopware version, will be autodetected\.
+Shopware minor version, e\.g\. ` 6.7 `, detected from composer\.json\.
 
 
 
 *Type:*
-one of “6\.4”, “6\.5”, “6\.6”, “6\.7”, “6\.8”
+string
 
 
 
@@ -1531,7 +1392,7 @@ Port on which the proxy listens\.
 
 
 
-Path to recursively update modules in
+Path to recursively update modules in\.
 
 
 

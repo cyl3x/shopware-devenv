@@ -15,7 +15,7 @@ in with lib; {
     port = mkOption {
       description = "Base port for blackfire's socket to listen on. devenv allocates the next free port starting from this one.";
       type = types.port;
-      default = config.shopware.port + 11;
+      default = portOf "blackfire";
     };
   };
 

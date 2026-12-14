@@ -4,7 +4,7 @@
 in with lib; {
   options.shopware.extras.monolog = {
     enable = mkOption {
-      description = "Enable configure monolog, muting or redirecting channels.";
+      description = "Enable muting and redirecting monolog channels.";
       type = types.bool;
       default = false;
     };
@@ -27,7 +27,8 @@ in with lib; {
 
     files."config/packages/_devenv.yaml".yaml = {
       "when@dev".monolog = {
-        channels = [ "deprecation" "paypal" "mcp" ];
+        # handlers listing channels fail on undeclared ones
+        channels = unique ([ "deprecation" ] ++ cfg.extra);
         handlers = {
           main.channels = builtins.map (s: "!${s}") (cfg.muted);
         } // (attrsets.optionalAttrs (lib.lists.any (s: s == "deprecation") cfg.muted) {

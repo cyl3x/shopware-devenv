@@ -22,7 +22,7 @@ in {
 
   shopware.enable = true;
   shopware.port = 3000;
-  shopware.ssl.standalone.enable = true;
+  shopware.ssl.mode = "standalone";
 
   # if not set, the domain is derived from the directory name (`platform_` is stripped)
   # shopware.domain = "dev.localhost";
@@ -45,9 +45,9 @@ in {
   shopware.enable = true;
   shopware.port = 3000;
   # Read more about it below under "Options"
-  shopware.ssl.proxy.enable = true;
-  # Devenv folder of the proxy server. If not set, the parent directory is assumed
-  # shopware.ssl.proxy.devenv = "../.devenv"
+  shopware.ssl.mode = "proxy";
+  # Directory of the proxy's devenv project, defaults to the parent directory
+  # shopware.ssl.proxy.devenv = "../devenv";
 }
 
 ```
@@ -80,6 +80,11 @@ in {
   };
 }
 ```
+
+## Ports
+
+Each service starts at `shopware.port` plus its offset in [`shopware/lib.nix`](./shopware/lib.nix) (`portOffsets`).
+devenv moves a port up if it is taken, `devenv processes list` shows the allocated ones.
 
 ## Utility scripts & helpers
 

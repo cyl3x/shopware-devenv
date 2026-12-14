@@ -1,6 +1,7 @@
 { config, pkgs, ... }@args: let
   lib = import ../lib.nix args;
   cfg = config.shopware.modules.adminer;
+  port = config.processes.adminer.ports.main.value;
 
   # devenv's adminer service uses `<package>/adminer.php` as the php router script, which adminneo does not ship.
   adminneo = pkgs.symlinkJoin {
@@ -23,24 +24,18 @@ in with lib; {
       type = types.str;
       default = "adminer.${config.shopware.domain}";
     };
-    port = mkOption {
-      description = "Port on which the adminer is available. Allocated by devenv, starting from `shopware.port + 3`.";
-      readOnly = true;
-      type = types.port;
-      default = config.processes.adminer.ports.main.value;
-      defaultText = "<allocated, starting from shopware.port + 3>";
-    };
   };
 
   config = mkMergeIf cfg.enable [
     (mkCaddyProxy {
-      inherit (cfg) domain port;
+      inherit (cfg) domain;
+      inherit port;
     })
 
     {
       services.adminer.enable = mkDefault true;
       services.adminer.package = mkDefault adminneo;
-      services.adminer.listen = mkDefault "127.0.0.1:${toString (config.shopware.port + 3)}";
+      services.adminer.listen = mkDefault "127.0.0.1:${toString (portOf "adminer")}";
     }
   ];
 }

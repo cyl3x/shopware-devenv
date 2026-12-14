@@ -9,18 +9,16 @@ in with lib; {
       default = false;
     };
     time-limit = mkOption {
-      description = "The time limit in seconds the worker can handle new messages. The messenger will restart after this time.";
-      type = types.int;
+      description = "Seconds after which the worker exits to pick up code changes, devenv restarts it.";
+      type = types.ints.positive;
       default = 300;
     };
     args = mkOption {
-      description = "Additional arguments to pass to the messenger consumer.";
+      description = "Arguments passed to `messenger:consume`.";
       type = types.listOf types.str;
-      # `--all` needs symfony/messenger 7.1
-      default = if config.shopware.version == "6.4" then [ "-vv" "default" ]
-        else if config.shopware.version == "6.5" then [ "-vv" "async" "low_priority" ]
-        else [ "-vv --all" ];
-      defaultText = "<-vv default for 6.4, -vv async low_priority for 6.5, -vv --all otherwise>";
+      # `--all` needs symfony/messenger 7.1, 6.6.0 ships 7.0
+      default = if versionOlder config.shopware.version "6.7" then [ "-vv" "async" "low_priority" ] else [ "-vv" "--all" ];
+      defaultText = "<-vv async low_priority before 6.7, -vv --all otherwise>";
     };
   };
 
@@ -41,7 +39,7 @@ in with lib; {
           restart = "always";
           max_restarts = 0;
         };
-        depends_on.mysql.condition = "process_started";
+        depends_on = optionalAttrs config.shopware.modules.mysql.enable { mysql.condition = "process_started"; };
       };
     };
 

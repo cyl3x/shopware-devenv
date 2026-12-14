@@ -12,13 +12,10 @@ in with lib; {
       description = "PHP version auto-detected based on the shopware version.";
       readOnly = true;
       type = types.str;
-      # for PHP 8.0 `devenv inputs add phps github:fossar/nix-phps --follows nixpkgs` is necessary
-      default = if config.shopware.version == "6.4" then "8.0"
-        else if config.shopware.version == "6.5" then "8.2"
-        else if config.shopware.version == "6.6" then "8.2"
+      default = if versionOlder config.shopware.version "6.7" then "8.2"
         else if config.shopware.version == "6.7" then "8.4"
         else "8.5";
-      defaultText = "<8.0 for 6.4, 8.2 for 6.5 and 6.6, 8.4 for 6.7, 8.5 otherwise>";
+      defaultText = "<8.2 for 6.5 and 6.6, 8.4 for 6.7, 8.5 otherwise>";
     };
   };
 
@@ -38,7 +35,6 @@ in with lib; {
         zend.assertions = 0
         short_open_tag = 0
         zend.detect_unicode = 0
-        realpath_cache_ttl = 3600
         post_max_size = 32M
         upload_max_filesize = 32M
       '';

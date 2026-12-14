@@ -11,8 +11,8 @@ in with lib; {
       type = types.bool;
       default = false;
     };
-    excludedPlugins = mkOption {
-      description = "List of plugin folder names exlcuded from the workspace";
+    excluded-plugins = mkOption {
+      description = "Plugin folder names excluded from the workspace.";
       type = types.listOf types.str;
       default = [];
     };
@@ -139,7 +139,7 @@ in with lib; {
             "driver" = "mysql";
             "connectionType" = "host";
             "host" = "localhost";
-            "port" = config.shopware.modules.mysql.port;
+            "port" = config.processes.mysql.ports.main.value;
             "ssl" = false;
             "authMethod" = "password";
             "username" = "root";
@@ -223,7 +223,7 @@ in with lib; {
       cd '${config.env.DEVENV_ROOT}'
       find ./custom/plugins -maxdepth 1 -type d ! -name 'plugins' -printf '%f\n' | sort | ${pkgs.jq}/bin/jq -Rn \
         --argjson ws '${builtins.toJSON base-config}' \
-        --argjson excludedPlugins '${builtins.toJSON cfg.excludedPlugins}' \
+        --argjson excludedPlugins '${builtins.toJSON cfg.excluded-plugins}' \
         '$ws | .folders = .folders + [inputs | select(. as $i | $excludedPlugins | index($i) | not) | {path: ("custom/plugins/" + .)}]' > ${filename}
     '';
 
